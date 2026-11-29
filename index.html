@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Учёт расходов</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Учёт расходов</h1>
+      <div class="month-total">
+        <span id="month-label">Итого за текущий месяц</span>
+        <output id="month-total" aria-labelledby="month-label">0 ₸</output>
+      </div>
+    </header>
+
+    <section class="panel" aria-labelledby="form-title">
+      <h2 id="form-title">Добавить трату</h2>
+      <form id="expense-form" novalidate>
+        <div class="fields">
+          <div class="field">
+            <label for="amount">Сумма, ₸</label>
+            <input id="amount" type="text" inputmode="numeric" placeholder="5 000" required aria-describedby="amount-error">
+            <p id="amount-error" class="error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="expense-date">Дата</label>
+            <input id="expense-date" type="date" required aria-describedby="date-error">
+            <p id="date-error" class="error" hidden></p>
+          </div>
+          <div class="field full-width">
+            <label for="category">Категория</label>
+            <select id="category" required aria-describedby="category-error">
+              <option value="">Выберите категорию</option>
+            </select>
+            <p id="category-error" class="error" hidden></p>
+            <button id="toggle-category" class="text-button" type="button" aria-controls="category-panel" aria-expanded="false">+ Добавить категорию</button>
+          </div>
+          <div class="field full-width" id="category-panel" hidden>
+            <label for="category-name">Название категории</label>
+            <div class="category-entry">
+              <input id="category-name" form="category-form" type="text" required aria-describedby="category-name-error">
+              <button form="category-form" class="secondary" type="submit">Добавить</button>
+            </div>
+            <p id="category-name-error" class="error" hidden></p>
+          </div>
+          <div class="field full-width">
+            <label for="comment">Комментарий <span class="optional">(необязательно)</span></label>
+            <textarea id="comment" rows="2"></textarea>
+          </div>
+        </div>
+        <button class="primary" type="submit">Сохранить трату</button>
+      </form>
+      <form id="category-form" novalidate></form>
+      <p id="storage-error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section class="panel" aria-labelledby="list-title">
+      <h2 id="list-title">Список трат</h2>
+      <p id="empty-state">Трат пока нет.</p>
+      <ul id="expenses" class="expenses" hidden></ul>
+    </section>
+  </main>
+</body>
+</html>
