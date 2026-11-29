@@ -152,6 +152,23 @@ button {
   font-size: 0.9rem;
 }
 
+.budget-category {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #d9e4dd;
+  overflow-wrap: anywhere;
+}
+
+.budget-category h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.budget-limit {
+  margin: 2px 0 8px;
+  color: #50625a;
+}
+
 .expenses {
   margin: 0;
   padding: 0;

@@ -3,6 +3,7 @@
 const storageKey = "rashody.v1";
 const defaultCategories = ["Еда", "Транспорт", "Дом", "Другое"];
 const moneyFormat = new Intl.NumberFormat("ru-RU");
+const monthFormat = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" });
 const expenseForm = document.querySelector("#expense-form");
 const amountField = document.querySelector("#amount");
 const dateField = document.querySelector("#expense-date");
@@ -16,9 +17,13 @@ const storageError = document.querySelector("#storage-error");
 const expenseList = document.querySelector("#expenses");
 const emptyState = document.querySelector("#empty-state");
 const monthTotal = document.querySelector("#month-total");
+const budgetMonthLabel = document.querySelector("#budget-month");
+const budgetCategories = document.querySelector("#budget-categories");
+const budgetCategoryTemplate = document.querySelector("#budget-category-template");
 
 let state = { categories: [], expenses: [] };
 let storageWasRead = false;
+let renderedBudgetMonth;
 
 try {
   const stored = localStorage.getItem(storageKey);
@@ -72,12 +77,83 @@ function formatMoney(amount) {
   return `${digits} ₸`;
 }
 
+function parsePositiveAmount(value) {
+  const entered = value.trim();
+  if (!/^(?:[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)$/.test(entered)) {
+    return null;
+  }
+
+  const amount = BigInt(entered.replace(/[ \u00a0\u202f]/g, ""));
+  return amount > 0n ? amount.toString() : null;
+}
+
 function renderCategories(selected = "") {
   categoryField.options.length = 1;
   for (const category of [...defaultCategories, ...state.categories]) {
     categoryField.add(new Option(category, category));
   }
   categoryField.value = selected;
+}
+
+function renderBudget() {
+  const date = new Date();
+  const month = localDate(date).slice(0, -3);
+  const limits = new Map(Object.entries(state.budgets?.[month] ?? {}));
+  const rows = document.createDocumentFragment();
+
+  for (const [index, category] of [...defaultCategories, ...state.categories].entries()) {
+    const form = budgetCategoryTemplate.content.firstElementChild.cloneNode(true);
+    const title = form.querySelector("h3");
+    const savedLimit = form.querySelector(".budget-limit");
+    const label = form.querySelector("label");
+    const field = form.querySelector("input");
+    const error = form.querySelector(".error");
+
+    title.id = `budget-category-${index}`;
+    title.textContent = category;
+    form.setAttribute("aria-labelledby", title.id);
+    field.id = `budget-limit-${index}`;
+    label.htmlFor = field.id;
+    error.id = `budget-error-${index}`;
+    field.setAttribute("aria-describedby", error.id);
+
+    const showLimit = (amount) => {
+      const formatted = amount === undefined ? "" : formatMoney(amount);
+      field.value = formatted.replace(/ ₸$/, "");
+      savedLimit.textContent = formatted ? `Лимит ${formatted}` : "Лимит не задан";
+    };
+    showLimit(limits.get(category));
+
+    field.addEventListener("input", () => setError(field));
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (localDate().slice(0, -3) !== month) {
+        renderBudget();
+        return;
+      }
+
+      const amount = parsePositiveAmount(field.value);
+      if (amount === null) {
+        setError(field, "Введите целый лимит больше нуля, например 15 000.");
+        field.focus();
+        return;
+      }
+
+      const monthLimits = { ...state.budgets?.[month], [category]: amount };
+      if (!saveState({ ...state, budgets: { ...state.budgets, [month]: monthLimits } })) {
+        setError(field, "Не удалось сохранить лимит.");
+        return;
+      }
+
+      setError(field);
+      showLimit(amount);
+    });
+    rows.append(form);
+  }
+
+  budgetMonthLabel.textContent = monthFormat.format(date);
+  budgetCategories.replaceChildren(rows);
+  renderedBudgetMonth = month;
 }
 
 function renderTotal() {
@@ -157,6 +233,9 @@ categoryForm.addEventListener("submit", (event) => {
   if (!existing && !saveState({ ...state, categories: [...state.categories, name] })) {
     return;
   }
+  if (!existing) {
+    renderBudget();
+  }
 
   renderCategories(existing || name);
   setCategoryPanel(false);
@@ -167,12 +246,9 @@ categoryForm.addEventListener("submit", (event) => {
 expenseForm.addEventListener("submit", (event) => {
   event.preventDefault();
 
-  const enteredAmount = amountField.value.trim();
-  const digits = enteredAmount.replace(/[ \u00a0\u202f]/g, "");
-  const validAmount = /^(?:[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)$/.test(enteredAmount)
-    && /[1-9]/.test(digits);
+  const amount = parsePositiveAmount(amountField.value);
 
-  setError(amountField, validAmount ? "" : "Введите целую сумму больше нуля, например 5 000.");
+  setError(amountField, amount === null ? "Введите целую сумму больше нуля, например 5 000." : "");
   setError(dateField, dateField.validity.valid ? "" : "Укажите дату траты.");
   setError(categoryField, categoryField.validity.valid ? "" : "Выберите категорию.");
 
@@ -183,7 +259,7 @@ expenseForm.addEventListener("submit", (event) => {
   }
 
   const expense = {
-    amount: BigInt(digits).toString(),
+    amount,
     category: categoryField.value,
     date: dateField.value,
     comment: commentField.value.trim(),
@@ -203,18 +279,26 @@ for (const field of [amountField, dateField, categoryField, categoryName]) {
   field.addEventListener("input", () => setError(field));
 }
 
-function refreshTotalAtMidnight() {
+function refreshMonth() {
+  renderTotal();
+  if (localDate().slice(0, -3) !== renderedBudgetMonth) {
+    renderBudget();
+  }
+}
+
+function refreshAtMidnight() {
   const now = new Date();
   const midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
   setTimeout(() => {
-    renderTotal();
-    refreshTotalAtMidnight();
+    refreshMonth();
+    refreshAtMidnight();
   }, midnight - now);
 }
 
 dateField.value = localDate();
 renderCategories();
 renderExpenses();
-refreshTotalAtMidnight();
-window.addEventListener("focus", renderTotal);
+renderBudget();
+refreshAtMidnight();
+window.addEventListener("focus", refreshMonth);
